@@ -147,6 +147,39 @@ CHANGELOG_SECTIONS = (
 VERSION_BUMP_TYPES = ("feat", "fix", "perf", "refactor")
 
 
+def version_format(previous_tag: str) -> tuple[str, str]:
+    """Work out how this repository writes its version tags.
+
+    A repository that tags `release-v0.26.0` should keep tagging
+    `release-v0.27.0`, not switch to `v0.27.0` mid-stream. The prefix and
+    the `v` are both taken from the previous tag.
+
+    Returns (prefix, separator) where the tag is prefix + separator +
+    major.minor.patch. The separator is "v" or "".
+    """
+    if not previous_tag:
+        return "", "v"
+
+    match = re.match(r"^(?P<prefix>.*?)(?P<v>v?)(?P<major>\d+)\.\d+\.\d+", previous_tag)
+    if not match:
+        return "", "v"
+
+    prefix = match.group("prefix")
+    separator = match.group("v")
+    return prefix, separator or ""
+
+
+def format_version(
+    version: tuple[int, int, int], previous_tag: str = "", force: str = ""
+) -> str:
+    """Render a version tuple in the repository's own tag format."""
+    if force:
+        return force
+    prefix, separator = version_format(previous_tag)
+    major, minor, patch = version
+    return f"{prefix}{separator}{major}.{minor}.{patch}"
+
+
 def next_version(current: tuple[int, int, int] | None, commits: list[dict]) -> tuple[int, int, int]:
     """Compute the next version from the commits since the last tag."""
     if current is None:
@@ -250,7 +283,7 @@ def main() -> int:
 
     commits = commits_since(tag, repo)
     computed = next_version(previous_version, commits)
-    version = args.version or f"v{computed[0]}.{computed[1]}.{computed[2]}"
+    version = format_version(computed, tag, args.version)
 
     date = args.date
     if not date:
@@ -283,6 +316,11 @@ def main() -> int:
         "sections": grouped["sections"],
         "date": date,
         "dryRun": args.dry_run,
+        "tagFormat": {
+            "prefix": version_format(tag)[0],
+            "separator": version_format(tag)[1],
+            "example": format_version(computed, tag),
+        },
     }
 
     print(json.dumps(plan, indent=2))

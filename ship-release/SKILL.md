@@ -56,6 +56,10 @@ the conventional commit prefix — `feat:`, `fix:`, `chore:` — and the
 commits, the version will come out as a patch; say so and ask the user
 what they want rather than guessing a minor.
 
+**The tag format follows the repository's own.** A repo that tags
+`release-v0.26.0` gets `release-v0.27.0`, not `v0.27.0`. The `tagFormat`
+field in the plan shows the prefix and separator it detected.
+
 **Check the plan before you act on it.** The script will refuse to plan
 with uncommitted changes. If the branch is not the one you expect — a
 release usually comes off `main`, not `develop` — stop and ask.
