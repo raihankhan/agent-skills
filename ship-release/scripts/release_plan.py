@@ -200,14 +200,22 @@ def next_version(current: tuple[int, int, int] | None, commits: list[dict]) -> t
     return (major, minor, patch)
 
 
-def categorize(commits: list[dict]) -> dict:
-    """Group the commits into changelog sections."""
+def categorize(commits: list[dict], include_other: bool = True) -> dict:
+    """Group the commits into changelog sections.
+
+    Commits whose type is not recognised — a repository that does not use
+    conventional commits — are collected under "Other Changes" rather than
+    dropped. A changelog that silently omits half the commits is worse
+    than an untidy one: it hides work that shipped.
+    """
     sections: dict[str, list[dict]] = {}
     for commit in commits:
         if commit["breaking"]:
             key = "breaking"
         elif commit["type"] in {name for name, _ in CHANGELOG_SECTIONS}:
             key = commit["type"]
+        elif include_other:
+            key = "other"
         else:
             continue
         sections.setdefault(key, []).append(commit)
@@ -216,6 +224,10 @@ def categorize(commits: list[dict]) -> dict:
     for key, title in CHANGELOG_SECTIONS:
         if key in sections:
             ordered.append({"title": title, "key": key, "commits": sections[key]})
+    if "other" in sections:
+        ordered.append(
+            {"title": "Other Changes", "key": "other", "commits": sections["other"]}
+        )
     return {"sections": ordered}
 
 
@@ -236,7 +248,7 @@ def render_changelog(version: str, previous: str, grouped: dict, date: str) -> s
         lines.append("")
 
     if not grouped["sections"]:
-        lines.append("No user-facing changes.")
+        lines.append("No changes recorded.")
         lines.append("")
 
     return "\n".join(lines).rstrip() + "\n"
@@ -265,6 +277,11 @@ def main() -> int:
         action="store_true",
         help="Plan a release even with uncommitted changes.",
     )
+    parser.add_argument(
+        "--no-other",
+        action="store_true",
+        help="Leave out commits whose type is not a conventional-commit type.",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -292,7 +309,7 @@ def main() -> int:
         code, out = git(["log", "-1", "--format=%cd", "--date=short"], repo)
         date = out if code == 0 and out else "unknown"
 
-    grouped = categorize(commits)
+    grouped = categorize(commits, include_other=not args.no_other)
     changelog = render_changelog(
         version, tag or "", grouped, date
     )
