@@ -1,0 +1,57 @@
+{
+  "$comment": "Default settings for the ship-change skill. Every value here can be overridden per-invocation by the user. The agent prompts for any value that is missing or empty in this file.",
+
+  "jira": {
+    "$comment": "boardUrl is the canonical default. Accepts either the board URL (https://site.atlassian.net/jira/software/projects/KEY/boards/ID) or the agile board URL (.../jira/software/board/ID). The agent extracts the project key and board id from it. If boardUrl is empty the agent MUST ask the user for it.",
+
+    "boardUrl": "",
+    "site": "makroo2o.atlassian.net",
+    "projectKey": "PE",
+    "boardId": 2122,
+
+    "issueType": "Task",
+    "sprint": "active",
+    "$comment_sprint": "'active' resolves to the single in-flight sprint at run time. Use a sprint id (e.g. 19412) or a sprint name to pin a specific one.",
+
+    "assigneeEmail": "rkhan@cpaxtra.co.th",
+    "$comment_assignee": "Assignee by Jira email. Leave empty to have the agent ask. Use '@me' for the authenticated user.",
+
+    "labels": []
+  },
+
+  "git": {
+    "$comment": "targetBranch is the base branch for merge requests. detectBaseBranch: true resolves it from the remote (develop > main > master).",
+
+    "targetBranch": "develop",
+    "detectBaseBranch": true,
+
+    "branchPrefix": "feature/",
+    "$comment_branchPrefix": "Used when the agent has to invent a branch name. Use a slash style matching the repo's existing branches.",
+
+    "removeSourceBranchOnMerge": true,
+    "draft": false
+  },
+
+  "mr": {
+    "$comment": "Labels are applied to the merge request / pull request if present on the host.",
+    "labels": [],
+    "reviewers": [],
+    "milestone": "",
+    "autoMerge": false
+  },
+
+  "commit": {
+    "$comment": "Author identity for commits. leaveEmpty keeps the repository's configured user. Never inject an agent co-author trailer unless the user explicitly asks for one.",
+    "authorName": "",
+    "authorEmail": "",
+    "includeCoAuthor": false
+  },
+
+  "verification": {
+    "$comment": "Commands used to verify the change before pushing. Leave a command empty to skip it. Override per-invocation for project-specific commands.",
+    "install": [],
+    "build": [],
+    "test": [],
+    "lint": []
+  }
+}
