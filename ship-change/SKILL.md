@@ -68,8 +68,8 @@ The board URL is accepted in either shape and the project key, board id and
 site are derived from it:
 
 ```
-https://site.atlassian.net/jira/software/projects/PE/boards/2122
-https://site.atlassian.net/jira/software/board/2122
+https://site.atlassian.net/jira/software/projects/AB/boards/1234
+https://site.atlassian.net/jira/software/board/1234
 ```
 
 ### What to ask for, and what to detect
