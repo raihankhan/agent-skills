@@ -119,6 +119,10 @@ The script has gates in front of it:
 If a gate fails, the script stops and says why. Fix the cause and run it
 again — do not pass `--allow-dirty` to get past it.
 
+**Never delete or move a published tag.** If the version was wrong, cut a
+new one and say what happened. A moved tag breaks anyone who already
+fetched it.
+
 **Add `--dry-run` first** if you want to see exactly what will run.
 
 ### Publishing assets

@@ -130,7 +130,9 @@ def main() -> int:
     draft = release.get("draft", False)
     record("is published, not a draft", not draft, f"draft={draft}")
 
-    # The tag's commit, on the forge and locally.
+    # The tag's commit, on the forge and locally. `rev-list` peels an
+    # annotated tag to the commit it points at, which is what the remote
+    # comparison needs too.
     local_tag_sha = ""
     code, out = git(["rev-list", "-n", "1", args.tag])
     if code == 0:
@@ -138,9 +140,21 @@ def main() -> int:
     record("tag resolves locally", bool(local_tag_sha), local_tag_sha)
 
     remote_tag_sha = ""
-    code, out = git(["rev-list", "-n", "1", f"origin/{args.tag}"])
+    # The trailing `*` is needed to match the peeled `^{}` line as well as
+    # the tag itself. For an annotated tag, ls-remote prints the tag
+    # object and then the commit it points at; the commit is the one to
+    # compare, because the tag object's own SHA is not the commit.
+    code, out = git(["ls-remote", "origin", f"refs/tags/{args.tag}*"])
     if code == 0:
-        remote_tag_sha = out.strip()
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            sha, ref = parts[0], parts[1]
+            if ref == f"refs/tags/{args.tag}^{{}}":
+                remote_tag_sha = sha
+            elif ref == f"refs/tags/{args.tag}" and not remote_tag_sha:
+                remote_tag_sha = sha
     record(
         "tag is on the remote",
         bool(remote_tag_sha),
@@ -152,6 +166,16 @@ def main() -> int:
             "tag points at the expected commit",
             local_tag_sha.startswith(args.expect_sha),
             f"expected {args.expect_sha[:7]}, got {local_tag_sha[:7]}",
+        )
+
+    # The local tag and the remote tag must resolve to the same commit.
+    # A tag pushed before a later commit would move, and the release
+    # would point at something different from what was published.
+    if local_tag_sha and remote_tag_sha:
+        record(
+            "local and remote tags agree",
+            local_tag_sha == remote_tag_sha,
+            f"local {local_tag_sha[:7]}, remote {remote_tag_sha[:7]}",
         )
 
     ok = all(check["ok"] for check in checks)
