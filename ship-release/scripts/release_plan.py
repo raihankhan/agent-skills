@@ -183,7 +183,9 @@ def format_version(
 def next_version(current: tuple[int, int, int] | None, commits: list[dict]) -> tuple[int, int, int]:
     """Compute the next version from the commits since the last tag."""
     if current is None:
-        current = (0, 0, 0)
+        # The very first release. There is no version to increment, so it
+        # starts at 0.1.0 — a repository's first tag is never 0.0.0.
+        return (0, 1, 0)
 
     major, minor, patch = current
 
