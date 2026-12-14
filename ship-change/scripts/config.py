@@ -44,7 +44,11 @@ except ImportError:  # pragma: no cover - non-POSIX
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from git_branch import detect_base_branch  # noqa: E402
+import bootstrap  # noqa: E402
+
+bootstrap.add_shared_to_path(os.path.dirname(os.path.abspath(__file__)))
+
+from _shared.git_branch import detect_base_branch  # noqa: E402
 
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS_PATH = os.path.join(SKILL_DIR, "defaults.json")

@@ -20,8 +20,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from detect_host import detect  # noqa: E402
-from git_branch import detect_base_branch  # noqa: E402
+import bootstrap  # noqa: E402
+
+bootstrap.add_shared_to_path(os.path.dirname(os.path.abspath(__file__)))
+
+from _shared.forge import ForgeError, resolve_provider  # noqa: E402
+from _shared.git_branch import detect_base_branch  # noqa: E402
 
 
 def build_github_args(args, target: str) -> list[str]:
@@ -113,14 +117,17 @@ def main() -> int:
     if args.provider and args.host:
         provider = args.provider
     else:
-        host_info = detect(None, "origin") if not args.host else None
-        if host_info is None:
-            print("could not detect the host; pass --host and --provider", file=sys.stderr)
+        try:
+            host_info = resolve_provider(
+                repo=None,
+                remote="origin",
+                provider=args.provider,
+                host=args.host,
+            )
+        except ForgeError as exc:
+            print(str(exc), file=sys.stderr)
             return 2
-        provider = args.provider or host_info["provider"]
-        if provider == "unknown":
-            print(host_info.get("error", "unknown host"), file=sys.stderr)
-            return 2
+        provider = host_info["provider"]
 
     target = args.target_branch
     if not target:
