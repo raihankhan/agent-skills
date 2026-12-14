@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 # The shared modules live in <repo>/_shared. Each skill's scripts/ directory
 # adds this to sys.path and imports from here.
@@ -226,9 +227,31 @@ def extract_url(text: str) -> str:
 
 
 def repo_slug(info: dict) -> str:
-    """Return the `host/project/repo` slug for a detection result."""
+    """Return the repository slug for a detection result.
+
+    GitHub's API takes `owner/repo`; GitLab's takes `group/subgroup/project`.
+    Neither wants the host, so the host is stripped. The host is still
+    available separately as `info["resolvedHost"]` for commands that need
+    it (`--repo host/project/repo`).
+    """
+    return info.get("path") or ""
+
+
+def repo_slug_with_host(info: dict) -> str:
+    """Return the `host/project/repo` slug, as `--repo` expects it."""
     host = info.get("resolvedHost") or info.get("host") or ""
     path = info.get("path") or ""
     if host and path:
         return f"{host}/{path}"
     return path
+
+
+def gitlab_project_path(slug: str) -> str:
+    """URL-encode a GitLab project path for use in an API URL.
+
+    GitLab's API addresses a project as `projects/<url-encoded-path>`. A
+    path with subgroups — `group/subgroup/project` — has to have its
+    slashes encoded, or the API treats them as path separators and
+    answers 404.
+    """
+    return quote(slug, safe="")
