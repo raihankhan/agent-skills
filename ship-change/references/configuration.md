@@ -14,21 +14,23 @@ survives plugin updates and is never published.
 
 ## Where the user config lives
 
-Resolved at run time from the environment of whichever agent is running:
+Resolved at run time from the environment of whichever agent is running. An
+explicitly set environment variable always wins — it is the agent's own
+override and it is unambiguous:
 
 ```text
 1. $CLAUDE_CONFIG_DIR/skills/ship-change/config.json
 2. $CODEX_HOME/skills/ship-change/config.json
-3. $PUKU_CONFIG_DIR/skills/ship-change/config.json
-4. ~/.claude/skills/ship-change/config.json
-5. ~/.config/ship-change/config.json
+3. ~/.claude/skills/ship-change/config.json
+4. ~/.codex/skills/ship-change/config.json
+5. ~/.puku-cli/skills/ship-change/config.json
+6. ~/.config/ship-change/config.json
 ```
 
-The first of those whose parent directory exists wins. `CLAUDE_CONFIG_DIR` is
-the documented Claude Code override (`~/.claude` by default). Codex and Puku
-do not standardise an equivalent, so those two are best-effort; the `~/.claude`
-fallback covers the common case where all three CLIs share one skills
-directory.
+Without an environment variable, the first agent home that exists on disk is
+used. `CLAUDE_CONFIG_DIR` is the documented Claude Code override (`~/.claude`
+by default); `CODEX_HOME` is the Codex equivalent. Puku CLI has no
+environment override, so it resolves to `~/.puku-cli/skills` on its own.
 
 Check where it resolves to:
 

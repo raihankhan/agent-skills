@@ -16,9 +16,10 @@ running, so the same skill works under Claude Code, Codex and Puku CLI:
 
   1. $CLAUDE_CONFIG_DIR/skills/ship-change/config.json
   2. $CODEX_HOME/skills/ship-change/config.json
-  3. $PUKU_CONFIG_DIR/skills/ship-change/config.json
-  4. ~/.claude/skills/ship-change/config.json
-  5. ~/.config/ship-change/config.json
+  3. ~/.codex/skills/ship-change/config.json
+  4. ~/.puku-cli/skills/ship-change/config.json
+  5. ~/.claude/skills/ship-change/config.json
+  6. ~/.config/ship-change/config.json
 
 Exit codes:
   0  config resolved, JSON printed to stdout
@@ -58,9 +59,18 @@ REQUIRED = [
 ]
 
 # Environment variables that identify the running agent's home directory.
-AGENT_HOME_ENV_VARS = ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "PUKU_CONFIG_DIR")
+AGENT_HOME_ENV_VARS = ("CLAUDE_CONFIG_DIR", "CODEX_HOME")
 
-# Fallback locations, used when none of the env vars above is set.
+# Home directories of the agents that read skills from a fixed location.
+# Ordered by how commonly they are the one in use; an explicit environment
+# variable overrides all of them.
+AGENT_HOME_DIRS = (
+    os.path.join("~", ".claude"),
+    os.path.join("~", ".codex"),
+    os.path.join("~", ".puku-cli"),
+)
+
+# Fallback locations, used when none of the above exist.
 USER_CONFIG_FALLBACKS = (
     os.path.join("~", ".claude", "skills", SKILL_NAME, "config.json"),
     os.path.join("~", ".config", SKILL_NAME, "config.json"),
@@ -160,23 +170,21 @@ def deep_merge(base: dict, override: dict) -> dict:
 def resolve_user_config_path() -> str:
     """Find where the user's saved configuration lives.
 
-    The running agent's home directory wins, so each CLI reads the config it
-    was installed for. Falls back to a shared location when none of the
-    agent-specific environment variables is set.
+    An explicitly configured agent home always wins — that is the agent's own
+    override and it is unambiguous. Otherwise the first agent home that exists
+    on disk is used, so each CLI reads the config it was installed for.
     """
     for env_var in AGENT_HOME_ENV_VARS:
         home = os.environ.get(env_var)
         if home:
-            candidate = os.path.join(home, "skills", SKILL_NAME, "config.json")
-            # Prefer an existing directory, but fall back to the first one
-            # that is set so a fresh install still has a deterministic path.
-            if os.path.isdir(os.path.dirname(candidate)):
-                return candidate
+            return os.path.join(
+                os.path.expanduser(home), "skills", SKILL_NAME, "config.json"
+            )
 
-    for fallback in USER_CONFIG_FALLBACKS:
-        expanded = os.path.expanduser(fallback)
-        if os.path.isdir(os.path.dirname(expanded)):
-            return expanded
+    for home in AGENT_HOME_DIRS:
+        expanded = os.path.expanduser(home)
+        if os.path.isdir(expanded):
+            return os.path.join(expanded, "skills", SKILL_NAME, "config.json")
 
     return os.path.expanduser(USER_CONFIG_FALLBACKS[0])
 

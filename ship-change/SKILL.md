@@ -27,6 +27,10 @@ ship-change/defaults.json                   shipped defaults — read only
 <agent home>/skills/ship-change/config.json  your saved settings
 ```
 
+The agent home is `$CLAUDE_CONFIG_DIR` or `$CODEX_HOME` when set, otherwise
+the first of `~/.claude`, `~/.codex`, `~/.puku-cli` that exists. Check it
+with `python3 scripts/config.py --show-paths`.
+
 ## Scripts
 
 All scripts live in `scripts/` next to this file. They print JSON on stdout and

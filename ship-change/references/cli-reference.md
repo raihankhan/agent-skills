@@ -33,6 +33,10 @@ user config file  (written by --save)
 defaults.json     (shipped, read-only)
 ```
 
+The user config path is resolved from `$CLAUDE_CONFIG_DIR` or `$CODEX_HOME`
+if set, otherwise from the first agent home that exists on disk:
+`~/.claude`, `~/.codex`, `~/.puku-cli`, then `~/.config`.
+
 ### Saving
 
 ```bash
