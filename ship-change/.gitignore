@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# A stray user config inside a checkout. The real one lives in the agent's
+# own home directory; this only stops it from ever being committed.
+config.json

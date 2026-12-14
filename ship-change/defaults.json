@@ -1,28 +1,28 @@
 {
-  "$comment": "Default settings for the ship-change skill. Every value here can be overridden per-invocation by the user. The agent prompts for any value that is missing or empty in this file.",
+  "$comment": "Shipped defaults for the ship-change skill. These values are generic and safe to publish — they contain no site-specific data. The agent resolves them against the user's own config file, which lives outside the skill directory and is written on the first run. Never edit this file to store personal values; use `scripts/config.py --save` instead.",
 
   "jira": {
-    "$comment": "boardUrl is the canonical default. Accepts either the board URL (https://site.atlassian.net/jira/software/projects/KEY/boards/ID) or the agile board URL (.../jira/software/board/ID). The agent extracts the project key and board id from it. If boardUrl is empty the agent MUST ask the user for it.",
+    "$comment": "boardUrl is the canonical setting. Accepts either the board URL (https://site.atlassian.net/jira/software/projects/KEY/boards/ID) or the agile board URL (.../jira/software/board/ID). The agent extracts the project key and board id from it. When boardUrl is empty the agent MUST ask the user for it and persist the answer.",
 
     "boardUrl": "",
-    "site": "makroo2o.atlassian.net",
-    "projectKey": "PE",
-    "boardId": 2122,
+    "site": "",
+    "projectKey": "",
+    "boardId": "",
 
     "issueType": "Task",
     "sprint": "active",
     "$comment_sprint": "'active' resolves to the single in-flight sprint at run time. Use a sprint id (e.g. 19412) or a sprint name to pin a specific one.",
 
-    "assigneeEmail": "rkhan@cpaxtra.co.th",
+    "assigneeEmail": "",
     "$comment_assignee": "Assignee by Jira email. Leave empty to have the agent ask. Use '@me' for the authenticated user.",
 
     "labels": []
   },
 
   "git": {
-    "$comment": "targetBranch is the base branch for merge requests. detectBaseBranch: true resolves it from the remote (develop > main > master).",
+    "$comment": "targetBranch is the base branch for merge requests. When it is empty the agent detects it from the remote (develop > main > master) and asks the user to confirm.",
 
-    "targetBranch": "develop",
+    "targetBranch": "",
     "detectBaseBranch": true,
 
     "branchPrefix": "feature/",

@@ -1,21 +1,56 @@
 # Configuration reference
 
-`config.json` sits next to `SKILL.md`. It is plain JSON with two concessions
-to the format:
+The skill resolves configuration from two files:
 
-- keys beginning with `$comment` hold documentation and are stripped when the
-  file is loaded, so they never leak into downstream tooling;
-- `jira.boardUrl` is the single source of truth for the board. When it is set,
-  `jira.site`, `jira.projectKey` and `jira.boardId` are derived from it and
-  overwrite their stored values.
+| File | Location | Written by |
+|---|---|---|
+| `defaults.json` | Next to `SKILL.md`, inside the skill directory | The repository. **Read-only at run time** |
+| user config | `<agent home>/skills/ship-change/config.json` | `scripts/config.py --save` |
 
-## Loading and overriding
+The shipped defaults contain no site-specific data — every value that would
+identify a board, a person or a project is empty. Your own values are written
+to the user config file, which lives outside the skill directory so it
+survives plugin updates and is never published.
+
+## Where the user config lives
+
+Resolved at run time from the environment of whichever agent is running:
+
+```text
+1. $CLAUDE_CONFIG_DIR/skills/ship-change/config.json
+2. $CODEX_HOME/skills/ship-change/config.json
+3. $PUKU_CONFIG_DIR/skills/ship-change/config.json
+4. ~/.claude/skills/ship-change/config.json
+5. ~/.config/ship-change/config.json
+```
+
+The first of those whose parent directory exists wins. `CLAUDE_CONFIG_DIR` is
+the documented Claude Code override (`~/.claude` by default). Codex and Puku
+do not standardise an equivalent, so those two are best-effort; the `~/.claude`
+fallback covers the common case where all three CLIs share one skills
+directory.
+
+Check where it resolves to:
+
+```bash
+python3 scripts/config.py --show-paths
+```
+
+```json
+{
+  "defaultsPath": "/path/to/ship-change/defaults.json",
+  "userConfigPath": "/home/u/.claude/skills/ship-change/config.json",
+  "userConfigExists": false
+}
+```
+
+## Reading
 
 ```bash
 python3 scripts/config.py                          # print the resolved config
 python3 scripts/config.py --print-missing-only     # just the missing keys
-python3 scripts/config.py --set jira.boardUrl=<url> # override one value
-python3 scripts/config.py --set git.targetBranch=main --set jira.draft=false
+python3 scripts/config.py --set git.targetBranch=main   # override, this run only
+python3 scripts/config.py --board-url <url>        # shortcut for jira.boardUrl
 ```
 
 `--set` is repeatable and takes `KEY.PATH=VALUE`. Values are coerced to the
@@ -23,8 +58,7 @@ most natural JSON type: `true`/`false` become booleans, `null`/`none`/empty
 become `null`, numeric strings become numbers, and a value starting with `[`
 or `{` is parsed as JSON.
 
-`--board-url <url>` is a shortcut for `--set jira.boardUrl=<url>` that also
-runs the derivation immediately.
+`--set` is **ephemeral** — it changes nothing on disk. Use `--save` for that.
 
 ### Exit codes
 
@@ -32,21 +66,46 @@ runs the derivation immediately.
 |---|---|
 | 0 | Configuration resolved; every required key has a value |
 | 1 | One or more required keys are empty; they are listed under `_missing` |
-| 2 | Unreadable config file, or a malformed `--set` argument |
+| 2 | Unreadable config file, or a malformed argument |
 
-The resolved output carries two extra keys: `_missing` (list of empty required
-keys) and `_configPath` (absolute path to the file that was read).
+The resolved output carries four extra keys: `_missing` (list of empty
+required keys), `_configPath` (the shipped defaults that were read),
+`_userConfigPath` and `_userConfigExists`.
+
+## Writing
+
+```bash
+python3 scripts/config.py --save jira.boardUrl=<url>
+python3 scripts/config.py --save jira.boardUrl=<url> --save jira.assigneeEmail=<email>
+python3 scripts/config.py --unset git.targetBranch
+python3 scripts/config.py --reset
+```
+
+`--save` is repeatable. Values are merged into the existing user config, so
+unrelated keys survive. The file is written atomically (temp file plus
+rename) with owner-only permissions, so a half-written file is never left
+behind and the contents are not world-readable.
+
+`--reset` deletes the user config file entirely, returning the skill to its
+shipped defaults.
+
+### What to save
+
+Save `jira.boardUrl` only. The derived values — `jira.site`,
+`jira.projectKey`, `jira.boardId` — are computed from it at read time and
+always reflect the saved URL. Saving them separately only creates the chance
+of them disagreeing.
 
 ## Required keys
 
 These three must have a non-empty value before the workflow can run. If any is
-missing, ask the user.
+missing, the agent asks the user.
 
-| Key | Why |
-|---|---|
-| `jira.boardUrl` | Identifies the board; project key, board id and site are derived from it |
-| `jira.assigneeEmail` | The ticket has to be assigned to someone; `@me` means the authenticated acli user |
-| `git.targetBranch` | The merge request needs a base branch |
+| Key | Why | How it is resolved |
+|---|---|---|
+| `jira.boardUrl` | Identifies the board | Asked |
+| `jira.assigneeEmail` | The ticket has to be assigned to someone | Asked, with `@me` offered |
+| `git.targetBranch` | The merge request needs a base branch | Detected from the remote, then confirmed |
 
 ## Full schema
 
@@ -55,19 +114,19 @@ missing, ask the user.
 | Key | Default | Notes |
 |---|---|---|
 | `boardUrl` | `""` | The canonical board identifier. Empty means "ask the user" |
-| `site` | `makroo2o.atlassian.net` | Derived from the board URL when one is set |
-| `projectKey` | `PE` | Derived from the board URL when one is set |
-| `boardId` | `2122` | Derived from the board URL when one is set |
+| `site` | `""` | Derived from the board URL when one is set |
+| `projectKey` | `""` | Derived from the board URL when one is set |
+| `boardId` | `""` | Derived from the board URL when one is set |
 | `issueType` | `Task` | Jira issue type for the created work item |
 | `sprint` | `active` | `active` resolves the in-flight sprint at run time; a number pins a sprint id; a name pins a specific sprint |
-| `assigneeEmail` | `rkhan@cpaxtra.co.th` | Assignee by Jira email. `@me` = the authenticated user |
+| `assigneeEmail` | `""` | Assignee by Jira email. `@me` = the authenticated user |
 | `labels` | `[]` | Labels applied to the created ticket |
 
 ### `git`
 
 | Key | Default | Notes |
 |---|---|---|
-| `targetBranch` | `develop` | The base branch for the merge request |
+| `targetBranch` | `""` | The base branch for the merge request. Empty means "detect it" |
 | `detectBaseBranch` | `true` | When true and `targetBranch` is empty, resolve `develop` → `main` → `master` from the remote |
 | `branchPrefix` | `feature/` | Used when inventing a branch name. Match the repo's existing style over this |
 | `removeSourceBranchOnMerge` | `true` | Passed to `glab mr create` as `--remove-source-branch` (GitHub has no equivalent; GitHub deletes the branch on merge by default) |
@@ -102,15 +161,21 @@ missing, ask the user.
 Each is a list. An empty list means "skip this step". Prefer the project's own
 declared commands (Makefile targets, npm scripts, CI config) over these.
 
+## `$comment` keys
+
+Keys beginning with `$comment` hold documentation. They are stripped when the
+config is loaded, so they never reach downstream scripts, and they are never
+written to the user config file.
+
 ## Board URL shapes
 
 Both of these parse to the same result:
 
 ```
-https://makroo2o.atlassian.net/jira/software/projects/PE/boards/2122
-https://makroo2o.atlassian.net/jira/software/board/2122
+https://example.atlassian.net/jira/software/projects/AB/boards/1234
+https://example.atlassian.net/jira/software/board/1234
 ```
 
-→ site `makroo2o.atlassian.net`, project key `PE`, board id `2122`.
+→ site `example.atlassian.net`, project key `AB`, board id `1234`.
 
 The parser also tolerates trailing path segments after the board id.

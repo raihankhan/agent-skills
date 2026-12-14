@@ -20,7 +20,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from detect_host import detect, run  # noqa: E402
+from detect_host import detect  # noqa: E402
+from git_branch import detect_base_branch  # noqa: E402
 
 
 def build_github_args(args, target: str) -> list[str]:
@@ -157,18 +158,6 @@ def extract_url(text: str) -> str:
     if not match:
         return ""
     return match.group(0).rstrip(".,);")
-
-
-def detect_base_branch() -> str:
-    """Resolve the base branch from the remote: develop > main > master."""
-    for candidate in ("develop", "main", "master"):
-        code = subprocess.run(
-            ["git", "show-ref", "--verify", "--quiet", f"refs/remotes/origin/{candidate}"],
-            capture_output=True,
-        ).returncode
-        if code == 0:
-            return candidate
-    return ""
 
 
 if __name__ == "__main__":

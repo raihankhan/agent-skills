@@ -1,5 +1,45 @@
 # Troubleshooting
 
+## The skill asks for the board URL every time
+
+The values were never persisted. Check where the user config is expected to
+live:
+
+```bash
+python3 scripts/config.py --show-paths
+```
+
+If `userConfigExists` is `false` after a `--save`, the write went somewhere
+else — for example the agent ran `--set` instead of `--save`. `--set` is
+ephemeral by design; only `--save` writes to disk.
+
+## The skill asks for the board URL again after it was saved
+
+The user config path is resolved from the environment of the running agent. If
+you installed the skill under one agent and are now running another, they may
+resolve to different paths:
+
+```bash
+python3 scripts/config.py --show-paths
+```
+
+Set `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PUKU_CONFIG_DIR` to keep the path
+stable, or copy the file to the path the current agent reports.
+
+## The user config file is corrupt
+
+```bash
+python3 scripts/config.py
+```
+
+reports the path and the parse error. Start over:
+
+```bash
+python3 scripts/config.py --reset
+```
+
+The skill then asks for everything again and rebuilds the file.
+
 ## The host is detected as `unknown`
 
 `detect_host.py` could not classify the remote. Usually one of:
@@ -54,11 +94,11 @@ Check the CLI output on stderr. Common causes:
 ## The ticket was created but has no sprint
 
 First, check the field explicitly — it is not in the default field set, so a
-plain `acli jira workitem view PE-1216` shows nothing for it even when the
+plain `acli jira workitem view AB-123` shows nothing for it even when the
 sprint is set:
 
 ```bash
-acli jira workitem view PE-1216 --fields customfield_10020 --json
+acli jira workitem view AB-123 --fields customfield_10020 --json
 ```
 
 If the field is genuinely absent, delete the ticket and recreate it with
@@ -75,7 +115,7 @@ If `--sprint active` finds no active sprint, the board has no sprint in
 flight. List them:
 
 ```bash
-acli jira board list-sprints --id 2122 --json
+acli jira board list-sprints --id 1234 --json
 ```
 
 ## The ticket was rejected at creation
@@ -88,24 +128,19 @@ The error message names the problem:
 | `json: 'description' field must be in Atlassian Document Format (ADF)` | The payload used a plain string instead of ADF |
 | `unknown flag: --site` | `acli jira workitem create` has no `--site` flag — the site comes from the acli config |
 | `unknown field` on edit | `additionalAttributes` cannot be set after creation; only the sprint is create-time |
+| `expected str, bytes or os.PathLike object, not int` | A board id was passed to `acli` as an integer; it must be a string |
 
 ## The ticket is on a different site than expected
 
 `acli` talks to whichever site it is configured for. The browser URL and the
-API host are often different — `makroo2o.atlassian.net` may be a proxy in front
-of `jira-prod-ap-18-2.prod.atl-paas.net`. Check what acli is pointed at:
+API host are often different — `example.atlassian.net` may be a proxy in front
+of `jira-prod-1.prod.atl-paas.net`. Check what acli is pointed at:
 
 ```bash
-acli jira board view --id 2122
+acli jira board view --id 1234
 ```
 
 The `Link` field shows the real API host.
-
-## The ticket landed in the wrong project
-
-`jira.projectKey` is derived from the board URL. If the board URL points at a
-different project than you expect, set `jira.boardUrl` to the right one and
-re-run `python3 scripts/config.py` to see the derived values.
 
 ## The ticket is not assigned
 
@@ -114,7 +149,7 @@ currently authenticated acli user. If the email does not match a Jira user,
 the assignment is silently dropped — verify after creation:
 
 ```bash
-acli jira workitem view PE-1216
+acli jira workitem view AB-123
 ```
 
 ## The push was rejected

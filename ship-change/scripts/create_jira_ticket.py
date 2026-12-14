@@ -22,6 +22,9 @@ SPRINT_FIELD = "customfield_10020"
 
 
 def run(cmd: list[str]) -> tuple[int, str]:
+    # Values may arrive as ints (a board id parsed out of a URL); subprocess
+    # only accepts strings.
+    cmd = [str(part) for part in cmd]
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -38,6 +41,8 @@ def resolve_sprint(board_id: str, sprint: str) -> tuple[int | None, str]:
 
     `sprint` may be "active", a numeric id, or a sprint name.
     """
+    board_id = str(board_id)
+
     if sprint.isdigit():
         return int(sprint), sprint
 
@@ -101,7 +106,11 @@ def build_payload(args, sprint_id: int | None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-key", required=True)
-    parser.add_argument("--board-id", required=True)
+    parser.add_argument(
+        "--board-id",
+        required=True,
+        help="Jira board id. Accepts a number; it is passed to acli as a string.",
+    )
     parser.add_argument("--title", required=True)
     parser.add_argument("--description", default="")
     parser.add_argument("--issue-type", default="Task")
@@ -112,6 +121,10 @@ def main() -> int:
     parser.add_argument("--no-verify", action="store_true", help="Skip the sprint membership check.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+
+    # The board id may arrive as an int when it comes from a parsed board
+    # URL, but it has to be a string to go into a subprocess argument list.
+    args.board_id = str(args.board_id)
 
     if args.site:
         code, out = acli(["board", "view", "--id", args.board_id])

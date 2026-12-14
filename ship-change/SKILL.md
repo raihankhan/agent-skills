@@ -1,8 +1,7 @@
 ---
 name: ship-change
 description: Implement a change, then ship it end to end — commit on a branch, push, open a merge request or pull request against the base branch, and file a Jira ticket on a board in a sprint. Use when the user asks to implement something and also raise an MR/PR and a Jira ticket, or asks to "ship" a change. Auto-detects GitHub vs GitLab and uses gh or glab accordingly, and uses acli for all Jira work.
-allowed-tools: Bash, Read, Write, Edit, Glob, Grep, Task
-when_to_use: The user wants a change implemented AND tracked — typically "implement X, open an MR/PR against develop, and create a Jira ticket", "ship this", or "raise a ticket for this fix".
+when_to_use: The user wants a change implemented AND tracked — typically "implement X, open an MR/PR against develop, and create a Jira ticket", "ship this", or "raise a ticket for this fix". Also use to change the saved settings — "use the other Jira board", "base branches on main".
 argument-hint: "<what to implement> [target board url] [base branch]"
 ---
 
@@ -14,6 +13,20 @@ The workflow is deliberately linear and each step has a script that can be
 dry-run first. Never skip the verification step — a merge request that does not
 build is worse than no merge request.
 
+## Configuration model
+
+The skill ships generic defaults in `defaults.json` next to this file. It holds
+no site-specific data, and it is **never written to**.
+
+Your settings live in a separate file outside the skill directory, resolved at
+run time from whichever agent is running (Claude Code, Codex or Puku CLI). The
+agent fills it in on the first run by asking you, then reuses it silently.
+
+```text
+ship-change/defaults.json                   shipped defaults — read only
+<agent home>/skills/ship-change/config.json  your saved settings
+```
+
 ## Scripts
 
 All scripts live in `scripts/` next to this file. They print JSON on stdout and
@@ -21,7 +34,7 @@ use exit codes to signal outcome.
 
 | Script | Purpose | Exit codes |
 |---|---|---|
-| `scripts/config.py` | Load `config.json`, apply overrides, report missing keys | 0 ok · 1 missing values · 2 bad usage |
+| `scripts/config.py` | Resolve, persist and report the configuration | 0 ok · 1 missing values · 2 bad usage |
 | `scripts/detect_host.py` | Decide GitHub vs GitLab from the git remote | 0 detected · 1 unknown host |
 | `scripts/create_mr.py` | Create the MR/PR with the right CLI | 0 created · 1 CLI refused · 2 bad usage |
 | `scripts/create_jira_ticket.py` | Create the Jira work item in a sprint via `acli` | 0 created · 1 refused · 2 bad usage |
@@ -32,13 +45,15 @@ use exit codes to signal outcome.
 python3 scripts/config.py
 ```
 
-Returns the merged configuration plus `_missing` (a list of required keys that
-are empty) and `_configPath`.
+Returns the merged configuration (defaults + your saved settings + any
+`--set` overrides) plus:
+
+- `_missing` — the required keys that are still empty
+- `_userConfigPath` — where your settings are stored
+- `_userConfigExists` — whether that file is there yet
 
 **If `_missing` is non-empty, you MUST ask the user for each missing value.**
-Do not invent a board URL, an assignee, or a base branch. The usual case is
-`jira.boardUrl`, which is intentionally empty in the shipped `config.json` so
-that each installation is asked for its own board once.
+Do not invent a board URL, an assignee, or a base branch.
 
 Ask with the `AskUserQuestion` tool, offering:
 - the board URL the user already gave in this conversation, if any;
@@ -53,15 +68,56 @@ https://site.atlassian.net/jira/software/projects/PE/boards/2122
 https://site.atlassian.net/jira/software/board/2122
 ```
 
-Once the user supplies it, persist it back to `config.json` so the next run
-does not ask again. Use `python3 scripts/config.py --set jira.boardUrl=<url>` to
-confirm it resolves, then edit `config.json` and set `jira.boardUrl` to the same
-value. Also set `jira.projectKey` and `jira.boardId` if they differ from the
-defaults — the derivation above overwrites them from the URL, so update all
-three together.
+### What to ask for, and what to detect
 
-Any other missing key (`jira.assigneeEmail`, `git.targetBranch`) is resolved the
-same way: ask, then persist.
+| Key | How to resolve it |
+|---|---|
+| `jira.boardUrl` | **Ask.** It cannot be guessed. |
+| `jira.assigneeEmail` | **Ask**, offering `@me` (the authenticated `acli` user) as an option. |
+| `git.targetBranch` | **Detect**, then let the user confirm. |
+
+Detect the base branch rather than asking for it blind:
+
+```bash
+python3 scripts/config.py --detect-branch
+```
+
+That prints `develop`, `main` or `master` — whichever exists on the remote.
+Offer it as the default. If it prints nothing, ask.
+
+### Persisting the answers
+
+**Never hand-edit JSON with the Edit tool.** Use the script, which writes the
+file atomically with owner-only permissions:
+
+```bash
+python3 scripts/config.py --save jira.boardUrl=<url> --save jira.assigneeEmail=<email> \
+                          --save git.targetBranch=<branch>
+```
+
+`--save` is repeatable and merges into the existing file, so unrelated keys
+survive. The derived values (`jira.site`, `jira.projectKey`, `jira.boardId`)
+are computed from the board URL at read time — you only need to save
+`jira.boardUrl`.
+
+Then re-resolve and show the user the result:
+
+```bash
+python3 scripts/config.py
+```
+
+### Changing settings later
+
+When the user asks to change something — "use the other board", "base
+branches on main", "assign it to me" — save just that key and re-resolve:
+
+```bash
+python3 scripts/config.py --save git.targetBranch=main
+python3 scripts/config.py
+```
+
+To remove a setting entirely, use `--unset KEY.PATH`. To wipe everything and
+start over, use `--reset`.
 
 ## Step 2 — Detect the host
 
@@ -263,12 +319,22 @@ The remote branch stays; it carries the MR.
 - Never delete a ticket that already existed before this run.
 - If `acli` or `glab`/`gh` is not authenticated, stop and tell the user how to
   authenticate rather than working around it.
+- Never write to `defaults.json`. It is the shipped default and is read-only —
+  user settings go to the user config file via `config.py --save`.
+- Never hand-edit the user config file or `defaults.json` with the Edit tool.
+  Use `config.py --save` / `--unset` so the write stays atomic and the file
+  keeps its permissions.
+- Never put credentials, tokens or personal data into the user config file.
+  It holds a board URL, an assignee email and branch names — nothing else.
 
 ## Configuration reference
 
-`config.json` in this directory holds the defaults. Every value can be
-overridden for a single invocation with `--set key.path=value` on
-`scripts/config.py`. Keys prefixed with `$comment` are documentation and are
+`defaults.json` in this directory holds the shipped defaults — generic values,
+no site-specific data, never written to. Your own settings live in the user
+config file and are written with `scripts/config.py --save`.
+
+Every value can be overridden for a single invocation with `--set key.path=value`
+on `scripts/config.py`. Keys prefixed with `$comment` are documentation and are
 stripped at load time.
 
 See `references/` for the full schema, the CLI flags each script accepts, and

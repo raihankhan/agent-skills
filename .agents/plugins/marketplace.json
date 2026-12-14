@@ -1,0 +1,29 @@
+{
+  "name": "raihan-skills",
+  "interface": {
+    "displayName": "raihan-skills",
+    "shortDescription": "Skills for shipping changes end to end."
+  },
+  "plugins": [
+    {
+      "name": "raihan-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "tags": [
+        "git",
+        "github",
+        "gitlab",
+        "jira",
+        "pull-request",
+        "merge-request"
+      ]
+    }
+  ]
+}

@@ -3,6 +3,65 @@
 The scripts are thin wrappers. This is what they call, and what each wrapper
 adds on top.
 
+## `scripts/config.py`
+
+Resolves the configuration from the shipped `defaults.json` and the user's own
+config file, and writes the latter. See
+[configuration.md](configuration.md) for the full model.
+
+### Flags
+
+| Flag | Effect |
+|---|---|
+| `--set KEY.PATH=VALUE` | Override a value for this invocation only. Ephemeral — nothing is written |
+| `--save KEY.PATH=VALUE` | Persist a value into the user config file. Repeatable |
+| `--unset KEY.PATH` | Remove a key from the user config file. Repeatable |
+| `--reset` | Delete the user config file |
+| `--board-url URL` | Ephemeral shortcut for `jira.boardUrl` |
+| `--detect-branch` | Print the base branch detected from the git remote, and exit |
+| `--user-config` | Print the resolved user config path, and exit |
+| `--show-paths` | Print the defaults path and the user config path, and exit |
+| `--print-missing-only` | Print only the missing required keys, and exit |
+
+### Precedence
+
+```text
+--set overrides   (highest, ephemeral)
+      ↓
+user config file  (written by --save)
+      ↓
+defaults.json     (shipped, read-only)
+```
+
+### Saving
+
+```bash
+python3 scripts/config.py --save jira.boardUrl=https://example.atlassian.net/jira/software/projects/AB/boards/1234
+```
+
+Writes atomically — a temp file plus a rename — with mode `0600`, under an
+exclusive lock so two concurrent runs cannot interleave. Unrelated keys in the
+existing file are preserved.
+
+```json
+{
+  "saved": ["jira.boardUrl"],
+  "unset": [],
+  "userConfigPath": "/home/u/.claude/skills/ship-change/config.json",
+  "config": { "jira": { "boardUrl": "https://example.atlassian.net/..." } }
+}
+```
+
+### Detecting the base branch
+
+```bash
+python3 scripts/config.py --detect-branch
+```
+
+Prints `develop`, `main` or `master` — whichever exists on the remote. Exits 1
+if none of them do. This lives in `scripts/git_branch.py`, shared with
+`create_mr.py`.
+
 ## `scripts/detect_host.py`
 
 Resolves the host in this order:
@@ -161,11 +220,11 @@ Sprint membership is set **only at creation time**, through
 
 ```json
 {
-  "projectKey": "PE",
+  "projectKey": "AB",
   "type": "Task",
   "summary": "...",
   "description": { "version": 1, "type": "doc", "content": [] },
-  "assignee": "rkhan@cpaxtra.co.th",
+  "assignee": "someone@example.com",
   "additionalAttributes": {
     "customfield_10020": 19412
   }
@@ -179,11 +238,11 @@ If a ticket comes back without a sprint, delete it and recreate it.
 ### Verifying the sprint
 
 `customfield_10020` is **not** part of the default field set, so a plain
-`acli jira workitem view PE-1221` shows nothing for it — it is easy to
+`acli jira workitem view AB-123` shows nothing for it — it is easy to
 mistake that for "the sprint did not stick". Request the field explicitly:
 
 ```bash
-acli jira workitem view PE-1221 --fields customfield_10020 --json
+acli jira workitem view AB-123 --fields customfield_10020 --json
 ```
 
 The script does this automatically after creating the ticket and reports
@@ -198,7 +257,7 @@ up, so a ticket that is genuinely in the sprint can look absent.
 | Flag | Effect |
 |---|---|
 | `--project-key K` | Required. Jira project key |
-| `--board-id N` | Required. Used to resolve the sprint |
+| `--board-id N` | Required. Used to resolve the sprint. Accepts a number — it is passed to `acli` as a string |
 | `--title T` | Required. Ticket title |
 | `--description D` | Ticket body (plain text; converted to ADF) |
 | `--issue-type T` | Default `Task` |
@@ -213,10 +272,10 @@ up, so a ticket that is genuinely in the sprint can look absent.
 
 ```json
 {
-  "key": "PE-1216",
-  "url": "https://makroo2o.atlassian.net/browse/PE-1216",
+  "key": "AB-123",
+  "url": "https://example.atlassian.net/browse/AB-123",
   "sprintId": 19412,
-  "sprint": "PE Sprint 23",
+  "sprint": "Sprint 23",
   "output": "...",
   "sprintVerified": true
 }
@@ -225,9 +284,9 @@ up, so a ticket that is genuinely in the sprint can look absent.
 ## Useful raw commands
 
 ```bash
-acli jira board list-sprints --id 2122 --state active --json
-acli jira project view --key PE
-acli jira board view --id 2122
-acli jira sprint list-workitems --sprint 19412 --board 2122
-acli jira workitem view PE-1216
+acli jira board list-sprints --id 1234 --state active --json
+acli jira project view --key AB
+acli jira board view --id 1234
+acli jira sprint list-workitems --sprint 19412 --board 1234
+acli jira workitem view AB-123
 ```

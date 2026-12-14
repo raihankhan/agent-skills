@@ -1,0 +1,33 @@
+{
+  "name": "raihan-skills",
+  "version": "0.1.0",
+  "description": "Reusable agent skills. Includes ship-change, which implements a change and ships it end to end: commit on a branch, push, open a merge request or pull request against the base branch, and file a Jira ticket on a board in a sprint.",
+  "author": {
+    "name": "raihankhan",
+    "url": "https://github.com/raihankhan"
+  },
+  "repository": "https://github.com/raihankhan/agent-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "git",
+    "github",
+    "gitlab",
+    "jira",
+    "pull-request",
+    "merge-request"
+  ],
+  "skills": "./ship-change/",
+  "interface": {
+    "displayName": "raihan-skills",
+    "shortDescription": "Skills for shipping changes end to end.",
+    "category": "Development",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Implement this change and open a pull request with a Jira ticket.",
+      "Ship this change: branch, commit, push, raise a merge request, file a ticket."
+    ]
+  }
+}
