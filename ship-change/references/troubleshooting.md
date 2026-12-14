@@ -53,17 +53,23 @@ Check the CLI output on stderr. Common causes:
 
 ## The ticket was created but has no sprint
 
-This is the most common Jira failure. The sprint can only be set at creation
-time.
+First, check the field explicitly — it is not in the default field set, so a
+plain `acli jira workitem view PE-1216` shows nothing for it even when the
+sprint is set:
 
-1. Check whether it is really missing:
-   ```bash
-   acli jira workitem view PE-1216
-   ```
-2. If it is, delete the ticket and recreate it with `--sprint active` (or an
-   explicit sprint id). `create_jira_ticket.py` resolves the sprint *before*
-   building the payload, so a bad sprint selector fails without creating
-   anything.
+```bash
+acli jira workitem view PE-1216 --fields customfield_10020 --json
+```
+
+If the field is genuinely absent, delete the ticket and recreate it with
+`--sprint active` (or an explicit sprint id). `create_jira_ticket.py` resolves
+the sprint *before* building the payload, so a bad sprint selector fails
+without creating anything, and it verifies the sprint after creation —
+watch for `sprintVerified` in the output.
+
+Do **not** use `acli jira sprint list-workitems` to verify. Newly created
+items do not appear in its output until the board cache catches up, so a
+correctly-placed ticket looks absent.
 
 If `--sprint active` finds no active sprint, the board has no sprint in
 flight. List them:
@@ -71,6 +77,29 @@ flight. List them:
 ```bash
 acli jira board list-sprints --id 2122 --json
 ```
+
+## The ticket was rejected at creation
+
+The error message names the problem:
+
+| Error | Cause |
+|---|---|
+| `no value given for required property summary` | The payload used `title` instead of `summary` |
+| `json: 'description' field must be in Atlassian Document Format (ADF)` | The payload used a plain string instead of ADF |
+| `unknown flag: --site` | `acli jira workitem create` has no `--site` flag — the site comes from the acli config |
+| `unknown field` on edit | `additionalAttributes` cannot be set after creation; only the sprint is create-time |
+
+## The ticket is on a different site than expected
+
+`acli` talks to whichever site it is configured for. The browser URL and the
+API host are often different — `makroo2o.atlassian.net` may be a proxy in front
+of `jira-prod-ap-18-2.prod.atl-paas.net`. Check what acli is pointed at:
+
+```bash
+acli jira board view --id 2122
+```
+
+The `Link` field shows the real API host.
 
 ## The ticket landed in the wrong project
 

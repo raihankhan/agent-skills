@@ -207,12 +207,19 @@ python3 scripts/create_jira_ticket.py \
 
 `--sprint` accepts `active`, a numeric sprint id, or a sprint name.
 
-The script prints the created key and URL.
+The script prints the created key and URL, plus `sprintVerified` — the result
+of reading the sprint field back off the created ticket.
 
 **Sprint membership is only settable at creation time.** It rides in
 `additionalAttributes.customfield_10020`. Setting it afterwards via
 `acli jira workitem edit` does not work — the edit schema has no sprint key.
-If the ticket comes back without a sprint, delete it and recreate it.
+If `sprintVerified` is false, delete the ticket and recreate it.
+
+Do not verify sprint membership with `acli jira sprint list-workitems` — newly
+created items do not appear there until the board cache catches up, so a
+correctly-placed ticket looks absent. The field is not in the default field
+set either; read it with
+`acli jira workitem view <KEY> --fields customfield_10020 --json`.
 
 Description content — include the merge request URL and what was verified:
 

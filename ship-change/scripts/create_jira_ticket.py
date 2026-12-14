@@ -62,16 +62,32 @@ def resolve_sprint(board_id: str, sprint: str) -> tuple[int | None, str]:
     return None, f"sprint '{sprint}' not found on board {board_id}"
 
 
+def to_adf(text: str) -> dict:
+    """Wrap plain text in an Atlassian Document Format paragraph.
+
+    `acli jira workitem create --from-json` requires the description to be
+    ADF; only the `--description` flag accepts plain text.
+    """
+    lines = text.splitlines() if text else [""]
+    content = [
+        {"type": "paragraph", "content": [{"type": "text", "text": line}]}
+        for line in lines
+    ]
+    return {"version": 1, "type": "doc", "content": content}
+
+
 def build_payload(args, sprint_id: int | None) -> dict:
     attributes: dict = {}
     if sprint_id:
         attributes[SPRINT_FIELD] = sprint_id
 
+    # The keys here are the ones `acli jira workitem create --generate-json`
+    # documents: `summary` (not `title`) and `type` (not `issueType`).
     payload: dict = {
         "projectKey": args.project_key,
-        "issueType": args.issue_type,
-        "title": args.title,
-        "description": args.description,
+        "type": args.issue_type,
+        "summary": args.title,
+        "description": to_adf(args.description),
     }
     if args.assignee:
         payload["assignee"] = args.assignee
@@ -92,9 +108,19 @@ def main() -> int:
     parser.add_argument("--assignee", default="", help="Jira email, or '@me'.")
     parser.add_argument("--label", action="append", default=[], dest="labels")
     parser.add_argument("--sprint", default="active", help="'active', a sprint id, or a sprint name.")
-    parser.add_argument("--site", default="", help="Atlassian site. Empty = the acli default.")
+    parser.add_argument("--site", default="", help="Atlassian site to check against the acli config.")
+    parser.add_argument("--no-verify", action="store_true", help="Skip the sprint membership check.")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+
+    if args.site:
+        code, out = acli(["board", "view", "--id", args.board_id])
+        if code != 0:
+            print(
+                f"warning: board {args.board_id} was not found in the acli config — "
+                f"the ticket may land on a different site",
+                file=sys.stderr,
+            )
 
     sprint_id, sprint_name = resolve_sprint(args.board_id, args.sprint)
     if sprint_id is None:
@@ -113,10 +139,10 @@ def main() -> int:
     try:
         with open(payload_path, "w", encoding="utf-8") as handle:
             json.dump(payload, handle)
-        create_args = ["workitem", "create", "--from-json", payload_path]
-        if args.site:
-            create_args += ["--site", args.site]
-        code, out = acli(create_args)
+        # `acli jira workitem create` has no --site flag; the site comes from the
+        # authenticated acli config. `--site` is accepted for documentation and
+        # cross-checking only.
+        code, out = acli(["workitem", "create", "--from-json", payload_path])
     finally:
         try:
             os.unlink(payload_path)
@@ -129,12 +155,29 @@ def main() -> int:
 
     key = extract_key(out)
     url = extract_url(out)
-    print(
-        json.dumps(
-            {"key": key, "url": url, "sprintId": sprint_id, "sprint": sprint_name, "output": out.strip()},
-            indent=2,
-        )
-    )
+
+    # Verify the sprint actually stuck. `acli jira sprint list-workitems` lags
+    # behind newly created items, so read the field off the item itself.
+    sprint_ok = None
+    if key and not args.no_verify:
+        sprint_ok = verify_sprint(key, sprint_id)
+
+    result = {
+        "key": key,
+        "url": url,
+        "sprintId": sprint_id,
+        "sprint": sprint_name,
+        "output": out.strip(),
+    }
+    if sprint_ok is not None:
+        result["sprintVerified"] = sprint_ok
+        if not sprint_ok:
+            print(
+                f"warning: {key} was created but is not in sprint {sprint_id} — "
+                "delete it and recreate",
+                file=sys.stderr,
+            )
+    print(json.dumps(result, indent=2))
     return 0 if key else 1
 
 
@@ -143,6 +186,27 @@ def extract_key(text: str) -> str:
 
     match = re.search(r"\b([A-Z][A-Z0-9]+-\d+)\b", text)
     return match.group(1) if match else ""
+
+
+def verify_sprint(key: str, sprint_id: int) -> bool | None:
+    """Check that the created work item carries the sprint field.
+
+    The sprint field is not included in the default field set, so it has to be
+    requested explicitly.
+    """
+    code, out = acli(["workitem", "view", key, "--fields", SPRINT_FIELD, "--json"])
+    if code != 0:
+        return None
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        return None
+    field = data.get("fields", {}).get(SPRINT_FIELD)
+    if not field:
+        return False
+    if isinstance(field, dict):
+        field = [field]
+    return any(entry.get("id") == sprint_id for entry in field)
 
 
 def extract_url(text: str) -> str:

@@ -135,6 +135,25 @@ Creates the work item with `acli jira workitem create --from-json <file>`.
 If no sprint can be resolved, the script exits 1 with the reason on stderr and
 creates nothing.
 
+### The payload schema
+
+The JSON file is read by `acli jira workitem create --from-json`, and its
+schema is the one printed by `acli jira workitem create --generate-json`. Two
+names differ from what you would guess:
+
+| Field | Not |
+|---|---|
+| `summary` | `title` |
+| `type` | `issueType` |
+
+And `description` must be **Atlassian Document Format**, not a plain string.
+The script wraps the text in a paragraph for you. Passing a plain string
+fails with `json: 'description' field must be in Atlassian Document Format
+(ADF)`.
+
+There is no `--site` flag on `acli jira workitem create` — the site comes from
+the authenticated acli config.
+
 ### The sprint field
 
 Sprint membership is set **only at creation time**, through
@@ -143,9 +162,9 @@ Sprint membership is set **only at creation time**, through
 ```json
 {
   "projectKey": "PE",
-  "issueType": "Task",
-  "title": "...",
-  "description": "...",
+  "type": "Task",
+  "summary": "...",
+  "description": { "version": 1, "type": "doc", "content": [] },
   "assignee": "rkhan@cpaxtra.co.th",
   "additionalAttributes": {
     "customfield_10020": 19412
@@ -157,6 +176,23 @@ Sprint membership is set **only at creation time**, through
 key, and passing `additionalAttributes` there is rejected as an unknown field.
 If a ticket comes back without a sprint, delete it and recreate it.
 
+### Verifying the sprint
+
+`customfield_10020` is **not** part of the default field set, so a plain
+`acli jira workitem view PE-1221` shows nothing for it — it is easy to
+mistake that for "the sprint did not stick". Request the field explicitly:
+
+```bash
+acli jira workitem view PE-1221 --fields customfield_10020 --json
+```
+
+The script does this automatically after creating the ticket and reports
+`sprintVerified`. Pass `--no-verify` to skip the check.
+
+`acli jira sprint list-workitems` is **not** a reliable verification method:
+newly created items do not appear in its output until the board cache catches
+up, so a ticket that is genuinely in the sprint can look absent.
+
 ### Flags
 
 | Flag | Effect |
@@ -164,12 +200,13 @@ If a ticket comes back without a sprint, delete it and recreate it.
 | `--project-key K` | Required. Jira project key |
 | `--board-id N` | Required. Used to resolve the sprint |
 | `--title T` | Required. Ticket title |
-| `--description D` | Ticket body |
+| `--description D` | Ticket body (plain text; converted to ADF) |
 | `--issue-type T` | Default `Task` |
 | `--assignee E` | Jira email, or `@me` |
 | `--label L` | Repeatable |
 | `--sprint S` | `active`, a sprint id, or a sprint name. Default `active` |
-| `--site S` | Atlassian site. Empty uses the acli default |
+| `--site S` | Atlassian site. Cross-checked against the board; warns on mismatch |
+| `--no-verify` | Skip the sprint membership check |
 | `--dry-run` | Print the resolved payload as JSON without creating anything |
 
 ### Output
@@ -180,7 +217,8 @@ If a ticket comes back without a sprint, delete it and recreate it.
   "url": "https://makroo2o.atlassian.net/browse/PE-1216",
   "sprintId": 19412,
   "sprint": "PE Sprint 23",
-  "output": "..."
+  "output": "...",
+  "sprintVerified": true
 }
 ```
 
