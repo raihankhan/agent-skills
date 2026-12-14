@@ -5,14 +5,14 @@
     "url": "https://github.com/raihankhan"
   },
   "metadata": {
-    "description": "Reusable agent skills for shipping changes end to end."
+    "description": "Reusable agent skills for the whole change loop: ship-change implements a change end to end, fix-ci diagnoses and fixes a failing pipeline, ship-release plans, tags and publishes a release, and merge-pr checks readiness, merges, closes the ticket and cleans up."
   },
   "plugins": [
     {
       "name": "raihan-skills",
       "source": "./",
-      "version": "0.1.0",
-      "description": "Reusable agent skills. Includes ship-change, which implements a change and ships it end to end: commit on a branch, push, open a merge request or pull request against the base branch, and file a Jira ticket on a board in a sprint.",
+      "version": "0.2.0",
+      "description": "Reusable agent skills for the whole change loop: ship-change implements a change end to end, fix-ci diagnoses and fixes a failing pipeline, ship-release plans, tags and publishes a release, and merge-pr checks readiness, merges, closes the ticket and cleans up.",
       "category": "development",
       "tags": [
         "git",
@@ -20,7 +20,10 @@
         "gitlab",
         "jira",
         "pull-request",
-        "merge-request"
+        "merge-request",
+        "ci",
+        "release",
+        "automation"
       ]
     }
   ]

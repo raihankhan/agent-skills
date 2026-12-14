@@ -289,9 +289,9 @@ def parse_board_url(url: str) -> dict:
     """Extract project key and board id from a Jira board URL.
 
     Handles both shapes:
-      .../jira/software/projects/PE/boards/2122
-      .../jira/software/board/2122
-      .../jira/software/projects/PE/boards/2122/...
+      .../jira/software/projects/AB/boards/1234
+      .../jira/software/board/1234
+      .../jira/software/projects/AB/boards/1234/...
     """
     result: dict[str, Any] = {"site": None, "projectKey": None, "boardId": None}
     if not url:

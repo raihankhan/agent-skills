@@ -1,7 +1,7 @@
 {
   "name": "raihan-skills",
-  "version": "0.1.0",
-  "description": "Reusable agent skills. Includes ship-change, which implements a change and ships it end to end: commit on a branch, push, open a merge request or pull request against the base branch, and file a Jira ticket on a board in a sprint.",
+  "version": "0.2.0",
+  "description": "Reusable agent skills for the whole change loop: ship-change implements a change end to end, fix-ci diagnoses and fixes a failing pipeline, ship-release plans, tags and publishes a release, and merge-pr checks readiness, merges, closes the ticket and cleans up.",
   "author": {
     "name": "raihankhan",
     "url": "https://github.com/raihankhan"
@@ -14,12 +14,20 @@
     "gitlab",
     "jira",
     "pull-request",
-    "merge-request"
+    "merge-request",
+    "ci",
+    "release",
+    "automation"
   ],
-  "skills": "./ship-change/",
+  "skills": [
+    "./ship-change/",
+    "./fix-ci/",
+    "./ship-release/",
+    "./merge-pr/"
+  ],
   "interface": {
     "displayName": "raihan-skills",
-    "shortDescription": "Skills for shipping changes end to end.",
+    "shortDescription": "Skills for the whole change loop: ship, fix CI, release, merge.",
     "category": "Development",
     "capabilities": [
       "Read",
@@ -27,7 +35,10 @@
     ],
     "defaultPrompt": [
       "Implement this change and open a pull request with a Jira ticket.",
-      "Ship this change: branch, commit, push, raise a merge request, file a ticket."
+      "Ship this change: branch, commit, push, raise a merge request, file a ticket.",
+      "The CI is red on my pull request - work out why and fix it.",
+      "Cut a release: plan the version, write the changelog, tag, publish and announce.",
+      "Merge this pull request once it is ready, and close the ticket."
     ]
   }
 }

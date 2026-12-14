@@ -2,7 +2,7 @@
   "name": "raihan-skills",
   "interface": {
     "displayName": "raihan-skills",
-    "shortDescription": "Skills for shipping changes end to end."
+    "shortDescription": "Skills for the whole change loop: ship, fix CI, release, merge."
   },
   "plugins": [
     {
@@ -22,7 +22,10 @@
         "gitlab",
         "jira",
         "pull-request",
-        "merge-request"
+        "merge-request",
+        "ci",
+        "release",
+        "automation"
       ]
     }
   ]
